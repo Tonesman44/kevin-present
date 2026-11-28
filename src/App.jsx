@@ -1,115 +1,77 @@
-import "./styles.css";
-import { profile } from "./data/profile";
-import MediaGallery from "./components/MediaGallery";
+import { useEffect, useState } from "react";
+import { MotionConfig, motion, useReducedMotion, useScroll, useSpring } from "motion/react";
+import Lenis from "lenis";
 
-function TimelineItem({ item }) {
-  return (
-    <article className="timelineItem">
-      <div className="timelineTop">
-        <div className="logoWrap">
-          {item.logo?.src ? (
-            <img className="logoImg" src={item.logo.src} alt={item.logo.alt ?? item.title} />
-          ) : (
-            <div className="logoFallback">•</div>
-          )}
-        </div>
+import { profile, themes } from "./data/profile";
+import Intro from "./components/Intro";
+import Hero from "./components/Hero";
+import Numbers from "./components/Numbers";
+import Chapters from "./components/Chapters";
+import Moments from "./components/Moments";
+import SeasonChart from "./components/SeasonChart";
+import Honors from "./components/Honors";
+import FilmRoom from "./components/FilmRoom";
+import Legacy from "./components/Legacy";
 
-        <div className="timelineHeadText">
-          <div className="kicker">{item.year}</div>
-          <h3 className="h3">{item.title}</h3>
-        </div>
-      </div>
-
-      <ul className="bullets">
-        {item.details.map((d) => (
-          <li key={d}>{d}</li>
-        ))}
-      </ul>
-
-      <div className="sources">
-        <span className="sourcesLabel">Sources:</span>{" "}
-        {item.sources.map((s, idx) => (
-          <span key={s.href}>
-            <a href={s.href} target="_blank" rel="noreferrer">
-              {s.label}
-            </a>
-            {idx < item.sources.length - 1 ? " • " : ""}
-          </span>
-        ))}
-      </div>
-    </article>
-  );
+function ScrollProgress() {
+  const { scrollYProgress } = useScroll();
+  const scaleX = useSpring(scrollYProgress, { stiffness: 140, damping: 28, mass: 0.4 });
+  return <motion.div className="progress" style={{ scaleX }} aria-hidden="true" />;
 }
 
 export default function App() {
+  const reduceMotion = useReducedMotion();
+  const [theme, setTheme] = useState("maryland");
+
+  // Smooth inertial scrolling. Skipped when the visitor prefers reduced motion.
+  useEffect(() => {
+    if (reduceMotion) return undefined;
+    const lenis = new Lenis({ autoRaf: true, lerp: 0.1, anchors: true });
+    window.__lenis = lenis;
+    return () => {
+      lenis.destroy();
+      delete window.__lenis;
+    };
+  }, [reduceMotion]);
+
+  const colors = themes[theme];
+
   return (
-    <div className="page">
-      <div className="wrap">
-        <header className="hero">
-          <div className="heroText">
-            <h1 className="h1">{profile.name}</h1>
-            <p className="tagline">{profile.tagline}</p>
-            <p className="meta">{profile.location}</p>
+    <MotionConfig reducedMotion="user">
+      <div className="site" style={{ "--accent": colors.accent, "--accent2": colors.accent2 }}>
+        <Intro />
+        <ScrollProgress />
+        <div className="grain" aria-hidden="true" />
 
-            <div className="linkRow">
-              {profile.links.map((l) => (
-                <a key={l.href} className="btn" href={l.href} target="_blank" rel="noreferrer">
-                  {l.label}
-                </a>
-              ))}
+        <Hero profile={profile} onEnter={() => setTheme("maryland")} />
+        <main>
+          <Numbers profile={profile} />
+          <Chapters chapters={profile.chapters} onTheme={setTheme} />
+          <Moments moments={profile.moments} onEnter={() => setTheme("sju")} />
+          <SeasonChart seasons={profile.seasons} />
+          <Honors honors={profile.honors} />
+          <FilmRoom videos={profile.videos} />
+          <Legacy legacy={profile.legacy} />
+        </main>
+
+        <footer className="footer">
+          <div className="container">
+            <div className="footerName">
+              {profile.firstName} {profile.lastName}
             </div>
-          </div>
-
-          {/* <div className="heroImageWrap">
-            <img className="heroImage" src={profile.heroImage.src} alt={profile.heroImage.alt} />
-          </div> */}
-        </header>
-
-        <main className="stack">
-          {/* Quick Summary + SAME HERO PHOTO (webp) */}
-          <section className="section">
-            <div className="summaryRow">
-              <div className="summaryText">
-                <h2 className="h2">Quick Summary</h2>
-                <ul className="bullets">
-                  {profile.highlights.map((h) => (
-                    <li key={h}>{h}</li>
-                  ))}
-                </ul>
-              </div>
-
-              <div className="summaryPhotoCard">
-                <div className="summaryPhotoFrame">
-                  <img src={profile.heroImage.src} alt={profile.heroImage.alt} />
-                </div>
-              </div>
-            </div>
-          </section>
-
-          <section className="section">
-            <h2 className="h2">Career Highlights</h2>
-            <ul className="bullets">
-              {profile.careerHighlights.map((h) => (
-                <li key={h}>{h}</li>
+            <p className="footerNote">Stats and honors compiled from public roster bios and game reports.</p>
+            <ul className="sourceList">
+              {profile.sources.map((s) => (
+                <li key={s.href}>
+                  <a href={s.href} target="_blank" rel="noreferrer">
+                    {s.label}
+                  </a>
+                </li>
               ))}
             </ul>
-          </section>
-
-          <section className="section">
-            <h2 className="h2">Timeline</h2>
-            <div className="timelineList">
-              {profile.timeline.map((t) => (
-                <TimelineItem key={t.title} item={t} />
-              ))}
-            </div>
-          </section>
-
-          {/* Media now shows VIDEOS ONLY (no standalone photo) */}
-          <section className="section">
-            <MediaGallery media={profile.media} />
-          </section>
-        </main>
+          </div>
+        </footer>
       </div>
-    </div>
+    </MotionConfig>
   );
 }
